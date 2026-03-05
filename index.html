@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Brain Reactor Ultra</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <style>
+        :root {
+            --bg: #020617;
+            --card: rgba(15, 23, 42, 0.7);
+            --accent: #38bdf8;
+            --success: #22c55e;
+            --error: #f43f5e;
+            --gold: #fbbf24;
+            --tier-color: #38bdf8;
+        }
+
+        * { box-sizing: border-box; transition: all 0.2s ease; }
+
+        body {
+            margin: 0; font-family: 'Inter', system-ui, sans-serif; color: #fff;
+            display: flex; justify-content: center; align-items: center;
+            min-height: 100vh; overflow: hidden;
+            background: linear-gradient(rgba(2,6,23,0.85), rgba(2,6,23,0.95)), url("https://www.transparenttextures.com/patterns/carbon-fibre.png");
+            background-color: var(--bg);
+        }
+
+        /* Animations */
+        @keyframes pulse { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.05); opacity: 0.8; } }
+        @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-10px); } 75% { transform: translateX(10px); } }
+        @keyframes flash { 0% { background-color: var(--error); } 100% { background-color: transparent; } }
+        @keyframes fadeUp { 0% { opacity: 0; transform: translate(-50%, 20px); } 100% { opacity: 1; transform: translate(-50%, 0); } }
+
+        .container {
+            width: 95%; max-width: 420px; text-align: center;
+            background: var(--card); padding: 2rem 1.5rem; border-radius: 32px;
+            backdrop-filter: blur(20px); border: 2px solid var(--accent);
+            box-shadow: 0 0 40px rgba(0,0,0,0.5); position: relative;
+        }
+
+        .logo-box {
+            width: 80px; height: 80px; margin: 0 auto 15px;
+            background: var(--accent); border-radius: 22px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 40px; box-shadow: 0 0 20px var(--accent);
+            animation: pulse 2s infinite;
+        }
+
+        .btn-group { display: flex; flex-direction: column; gap: 12px; margin-top: 20px; }
+        
+        button {
+            padding: 16px; font-size: 16px; font-weight: 800; border: none;
+            border-radius: 16px; cursor: pointer; background: var(--accent);
+            color: #020617; letter-spacing: 1px;
+        }
+
+        button:hover { filter: brightness(1.2); transform: translateY(-2px); }
+        button:disabled { opacity: 0.3; cursor: not-allowed; }
+
+        .option-btn { background: rgba(255,255,255,0.08); color: #fff; border: 1px solid rgba(255,255,255,0.1); font-size: 20px; }
+
+        .progress-bar { height: 8px; background: rgba(0,0,0,0.3); border-radius: 10px; margin: 15px 0; overflow: hidden; }
+        .fill { height: 100%; width: 100%; background: var(--accent); transition: width 0.05s linear; }
+
+        .task { font-size: 42px; font-weight: 800; min-height: 140px; display: flex; align-items: center; justify-content: center; }
+
+        .hidden { display: none !important; }
+        .flash-bg { animation: flash 0.3s forwards; }
+        .glitch-shake { animation: shake 0.2s infinite; }
+
+        /* Modal Styles */
+        .modal-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.8); z-index: 100; display: flex;
+            justify-content: center; align-items: center;
+        }
+
+        #resStats, #leaderboardList { 
+            text-align: left; background: rgba(0,0,0,0.2); 
+            padding: 15px; border-radius: 15px; margin-top: 10px; font-size: 13px;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="registerOverlay" class="modal-overlay">
+        <div class="container">
+            <div class="logo-box">🆔</div>
+            <h2>INITIALIZE ID</h2>
+            <p style="font-size: 12px; color: #94a3b8;">Codename is permanent. Choose wisely.</p>
+            <input type="text" id="usernameInput" placeholder="USER_ID..." maxlength="12" 
+                style="width: 100%; padding: 15px; border-radius: 12px; border: 1px solid var(--accent); background: #000; color: #fff; text-align: center; margin: 15px 0;">
+            <button onclick="createProfile()" style="width: 100%;">LINK NEURAL ID</button>
+        </div>
+    </div>
+
+    <div id="homeScreen" class="container hidden">
+        <div id="homeHeader" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+            <div onclick="toggleProfile()" style="cursor: pointer; display: flex; align-items: center; gap: 8px; background: rgba(255,255,255,0.1); padding: 5px 12px; border-radius: 50px;">
+                <span id="headerBadge">🟫</span> <span id="displayUsername">PLAYER</span>
+            </div>
+            <button onclick="toggleLeaderboard()" style="background: none; color: var(--gold); border: 1px solid var(--gold); padding: 5px 10px; font-size: 10px;">🏆 RANKS</button>
+        </div>
+        
+        <div class="logo-box" id="mainLogo">🧠</div>
+        <h1 id="tierName">BRONZE</h1>
+        <div style="color: var(--accent); font-weight: bold; margin-bottom: 20px;">Rating: <span id="displayElo">1000</span></div>
+
+        <div class="btn-group">
+            <button onclick="initGame('solo')">SOLO BLITZ (PRACTICE)</button>
+            <button onclick="showLobby()" style="background: transparent; color: var(--accent); border: 2px solid var(--accent);">RANKED 1V1 BATTLE</button>
+        </div>
+    </div>
+
+    <div id="lobbyScreen" class="container hidden">
+        <button onclick="showHome()" style="background:none; color:var(--accent); float:left;">←</button>
+        <h2>BATTLE LOBBY</h2>
+        <div class="btn-group">
+            <div style="padding: 15px; background: rgba(255,255,255,0.05); border-radius: 15px;">
+                <small>HOST MATCH</small>
+                <button onclick="startMatchmaking('host')" style="width: 100%; margin-top: 10px;">CREATE ROOM</button>
+            </div>
+            <div style="padding: 15px; background: rgba(255,255,255,0.05); border-radius: 15px;">
+                <small>JOIN MATCH</small>
+                <input type="text" id="roomInput" placeholder="ROOM ID" style="width: 100%; padding: 10px; margin: 10px 0; border-radius: 8px; text-align: center;">
+                <button onclick="startMatchmaking('join')" style="width: 100%; background: var(--gold);">JOIN ROOM</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="searchingScreen" class="container hidden">
+        <div class="logo-box" style="background: none; border: 4px dashed var(--accent);">📡</div>
+        <h2 id="searchStatus">SYNCING...</h2>
+        <p id="roomCodeDisplay" style="font-family: monospace; font-size: 28px; color: var(--accent); letter-spacing: 4px;"></p>
+        <button onclick="showHome()" style="background: var(--error); color: #fff;">CANCEL</button>
+    </div>
+
+    <div id="gameScreen" class="container hidden">
+        <div id="rivalHUD" class="hidden" style="background: rgba(244, 63, 94, 0.1); padding: 10px; border-radius: 15px; margin-bottom: 10px; border: 1px solid var(--error);">
+            <div style="display: flex; justify-content: space-between; font-size: 10px; color: var(--error);">
+                <span id="rivalName">RIVAL</span> <span id="rivalScore">0</span>
+            </div>
+            <div class="progress-bar" style="height: 4px; margin: 5px 0 0 0;"><div class="fill" id="rivalFill" style="background: var(--error); width: 0%;"></div></div>
+        </div>
+
+        <div style="display: flex; justify-content: space-between; font-size: 12px; font-weight: 800; color: var(--accent);">
+            <span id="playerLabel">YOU</span> <span id="scoreDisplay">0</span>
+        </div>
+        <div class="progress-bar"><div class="fill" id="timerBar"></div></div>
+        <div class="task" id="taskDisplay">READY?</div>
+        
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;" id="optionsBox">
+            <button class="option-btn" id="opt0"></button>
+            <button class="option-btn" id="opt1"></button>
+            <button class="option-btn" id="opt2"></button>
+            <button class="option-btn" id="opt3"></button>
+        </div>
+    </div>
+
+    <div id="profileModal" class="modal-overlay hidden">
+        <div class="container" style="border-color: var(--gold);">
+            <button onclick="toggleProfile()" style="position: absolute; right: 20px; top: 20px; background: none; color: #fff;">✕</button>
+            <div class="logo-box" id="modalBadge" style="background: var(--gold); color: #000;">👤</div>
+            <h2 id="profName" style="margin: 0;">---</h2>
+            <div id="profTitle" style="color: var(--gold); font-size: 12px; letter-spacing: 2px; margin-bottom: 15px;">[ RECRUIT ]</div>
+            
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; text-align: left;">
+                <div style="background: rgba(255,255,255,0.05); padding: 10px; border-radius: 10px;">
+                    <small>RANKING</small><br><b id="profElo" style="font-size: 18px;">1000</b>
+                </div>
+                <div style="background: rgba(255,255,255,0.05); padding: 10px; border-radius: 10px;">
+                    <small>PEAK</small><br><b id="profPeak" style="font-size: 18px;">1000</b>
+                </div>
+            </div>
+
+            <div id="armorySection" style="margin-top: 15px; text-align: left;">
+                <small style="color: var(--accent)">UNLOCKED TITLES</small>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-top: 5px;">
+                    <button onclick="setTitle('MATH WIZARD')" id="t_math" disabled class="option-btn" style="font-size: 9px; padding: 8px;">MATH WIZARD</button>
+                    <button onclick="setTitle('STREAK KING')" id="t_streak" disabled class="option-btn" style="font-size: 9px; padding: 8px;">STREAK KING</button>
+                    <button onclick="setTitle('REACTOR GOD')" id="t_god" disabled class="option-btn" style="font-size: 9px; padding: 8px;">REACTOR GOD</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="leaderboardModal" class="modal-overlay hidden">
+        <div class="container">
+            <button onclick="toggleLeaderboard()" style="position: absolute; right: 20px; top: 20px; background: none; color: #fff;">✕</button>
+            <h2 style="color: var(--gold);">GLOBAL ELITE</h2>
+            <div id="leaderboardList"></div>
+        </div>
+    </div>
+
+    <div id="resultScreen" class="container hidden">
+        <h1 id="resHeader">ANALYSIS</h1>
+        <div id="resStats"></div>
+        <button onclick="showHome()" style="width: 100%; margin-top: 15px; background: #fff; color: #000;">BACK TO HUB</button>
+    </div>
+
+    <div id="attackNotice" style="position: fixed; top: 20%; left: 50%; transform: translateX(-50%); background: var(--error); color: #fff; padding: 10px 20px; border-radius: 10px; font-weight: 900; z-index: 1000; display: none;">⚠️ ATTACK ⚠️</div>
+
+    <script>
+        const audioCtx = new(window.AudioContext || window.webkitAudioContext)();
+        function sfx(f, t, d) {
+            const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+            o.type = t; o.frequency.value = f;
+            g.gain.setValueAtTime(.1, audioCtx.currentTime);
+            g.gain.exponentialRampToValueAtTime(.01, audioCtx.currentTime + d);
+            o.connect(g); g.connect(audioCtx.destination);
+            o.start(); o.stop(audioCtx.currentTime + d);
+        }
+
+        const TIERS = [
+            { name: "BRONZE", min: 0, color: "#cd7f32", icon: "🟫" },
+            { name: "SILVER", min: 1200, color: "#cbd5e1", icon: "⬜" },
+            { name: "GOLD", min: 1500, color: "#fbbf24", icon: "🟨" },
+            { name: "PLATINUM", min: 1800, color: "#38bdf8", icon: "💎" },
+            { name: "DIAMOND", min: 2100, color: "#a855f7", icon: "🟣" },
+            { name: "MASTER", min: 2400, color: "#f43f5e", icon: "🔥" }
+        ];
+
+        let user = {
+            name: "", id: "", elo: 1000, peakElo: 1000, 
+            highScore: 0, winStreak: 0, equippedTitle: "RECRUIT", 
+            titles: ["RECRUIT"]
+        };
+
+        let game = {
+            mode: 'solo', activePlayer: 0, scores: [0, 0], round: 0, 
+            timer: null, answer: null, streak: 0, heat: 1,
+            stats: { math: [0,0], reflex: [0,0], logic: [0,0], memory: [0,0] }
+        };
+
+        let rival = { score: 0, interval: null, stunned: false };
+
+        window.onload = () => {
+            const saved = localStorage.getItem('br_ultra_profile');
+            if (saved) {
+                user = JSON.parse(saved);
+                document.getElementById('registerOverlay').classList.add('hidden');
+                showHome();
+            }
+        };
+
+        function createProfile() {
+            const input = document.getElementById('usernameInput').value.trim();
+            if (input.length < 3) return alert("Codename too short");
+            user.name = input.toUpperCase();
+            user.id = "BR-" + Math.floor(100000 + Math.random() * 900000);
+            save();
+            document.getElementById('registerOverlay').classList.add('hidden');
+            showHome();
+        }
+
+        function showHome() {
+            clearInterval(game.timer);
+            clearInterval(rival.interval);
+            document.querySelectorAll('.container').forEach(c => c.classList.add('hidden'));
+            document.querySelectorAll('.modal-overlay').forEach(m => m.classList.add('hidden'));
+            document.getElementById('homeScreen').classList.remove('hidden');
+            updateUI();
+        }
+
+        function updateUI() {
+            const tier = [...TIERS].reverse().find(t => user.elo >= t.min);
+            const root = document.querySelector(':root');
+            root.style.setProperty('--accent', tier.color);
+            
+            document.getElementById('displayUsername').innerText = user.name;
+            document.getElementById('displayElo').innerText = user.elo;
+            document.getElementById('headerBadge').innerText = tier.icon;
+            document.getElementById('tierName').innerText = tier.name;
+            document.getElementById('mainLogo').style.backgroundColor = tier.color;
+            
+            // Profile
+            document.getElementById('profName').innerText = user.name;
+            document.getElementById('profElo').innerText = user.elo;
+            document.getElementById('profPeak').innerText = user.peakElo;
+            document.getElementById('profTitle').innerText = `[ ${user.equippedTitle} ]`;
+            
+            // Unlocks
+            if (game.stats.math[1] >= 10 && (game.stats.math[0]/game.stats.math[1]) > 0.8) unlock('MATH WIZARD', 't_math');
+            if (user.winStreak >= 10) unlock('STREAK KING', 't_streak');
+            if (user.elo >= 2400) unlock('REACTOR GOD', 't_god');
+        }
+
+        function unlock(title, id) {
+            if (!user.titles.includes(title)) user.titles.push(title);
+            const btn = document.getElementById(id);
+            btn.disabled = false; btn.style.opacity = 1;
+        }
+
+        function setTitle(t) { user.equippedTitle = t; save(); updateUI(); }
+
+        function showLobby() {
+            document.getElementById('homeScreen').classList.add('hidden');
+            document.getElementById('lobbyScreen').classList.remove('hidden');
+        }
+
+        function startMatchmaking(type) {
+            document.getElementById('lobbyScreen').classList.add('hidden');
+            document.getElementById('searchingScreen').classList.remove('hidden');
+            const code = type === 'host' ? Math.floor(1000 + Math.random() * 8999) : document.getElementById('roomInput').value;
+            document.getElementById('roomCodeDisplay').innerText = code;
+            
+            setTimeout(() => {
+                document.getElementById('searchingScreen').classList.add('hidden');
+                initGame('ranked');
+            }, 2500);
+        }
+
+        function initGame(m) {
+            game.mode = m;
+            game.scores = [0, 0];
+            game.round = 0;
+            game.streak = 0;
+            game.heat = 1;
+            game.stats = { math: [0,0], reflex: [0,0], logic: [0,0], memory: [0,0] };
+            
+            document.querySelectorAll('.container').forEach(c => c.classList.add('hidden'));
+            document.getElementById('gameScreen').classList.remove('hidden');
+            
+            if (m === 'ranked') {
+                document.getElementById('rivalHUD').classList.remove('hidden');
+                rival.score = 0;
+                startRivalAI();
+            } else {
+                document.getElementById('rivalHUD').classList.add('hidden');
+            }
+            nextTask();
+        }
+
+        function nextTask() {
+            game.heat = 1 + Math.floor(game.round / 5);
+            let type = Math.floor(Math.random() * 4);
+            let q, a, opts, cat;
+
+            if (type === 0) { // Math
+                cat = 'math';
+                let x = 2 + Math.floor(Math.random() * (5 * game.heat));
+                let y = 2 + Math.floor(Math.random() * (5 * game.heat));
+                q = `${x} × ${y}`; a = x * y;
+                opts = [a, a + 2, a - 2, a + 10].sort(() => Math.random() - 0.5);
+            } else if (type === 1) { // Stroop
+                cat = 'logic';
+                const cols = ['RED', 'BLUE', 'GREEN', 'YELLOW'];
+                let t = cols[Math.floor(Math.random() * 4)], c = cols[Math.floor(Math.random() * 4)];
+                q = `<span style="color:${c.toLowerCase()}">${t}</span>`;
+                a = (t === c ? 'YES' : 'NO');
+                opts = ['YES', 'NO'];
+            } else if (type === 2) { // Stars Memory
+                cat = 'memory';
+                const stars = ['⭐', '🌟', '✨', '✴️', '🔅'];
+                let pick = stars[Math.floor(Math.random() * stars.length)];
+                document.getElementById('taskDisplay').innerHTML = pick;
+                setTimeout(() => {
+                    document.getElementById('taskDisplay').innerHTML = "?";
+                    game.answer = pick;
+                    renderBtns(stars.sort(() => Math.random() - 0.5).slice(0, 4), pick, cat);
+                }, 800 - (game.heat * 50));
+                startTimer(cat); return;
+            } else { // Reflex
+                cat = 'reflex';
+                const arr = ['⬆️', '⬇️', '⬅️', '➡️'];
+                a = arr[Math.floor(Math.random() * 4)];
+                q = a; opts = [...arr].sort(() => Math.random() - 0.5);
+            }
+
+            game.answer = a;
+            document.getElementById('taskDisplay').innerHTML = q;
+            renderBtns(opts, a, cat);
+            startTimer(cat);
+        }
+
+        function renderBtns(opts, a, cat) {
+            document.querySelectorAll('.option-btn').forEach((b, i) => {
+                b.classList.toggle('hidden', !opts[i]);
+                if (opts[i]) {
+                    b.innerText = opts[i];
+                    b.onclick = () => check(opts[i], a, cat);
+                }
+            });
+        }
+
+        function startTimer(cat) {
+            clearInterval(game.timer);
+            const limit = 3500;
+            const start = Date.now();
+            game.timer = setInterval(() => {
+                let p = 1 - (Date.now() - start) / limit;
+                document.getElementById('timerBar').style.width = (p * 100) + '%';
+                if (p <= 0) check(null, game.answer, cat);
+            }, 20);
+        }
+
+        function check(val, correct, cat) {
+            clearInterval(game.timer);
+            game.stats[cat][1]++;
+            if (val === correct && val !== null) {
+                sfx(800, 'sine', 0.1);
+                game.stats[cat][0]++;
+                game.streak++;
+                if (game.streak > user.winStreak) user.winStreak = game.streak;
+                game.scores[0] += 10 * (game.streak > 5 ? 2 : 1);
+                
+                if (game.mode === 'ranked' && game.streak % 5 === 0) stunRival();
+                
+                document.getElementById('scoreDisplay').innerText = game.scores[0];
+                game.round++; nextTask();
+            } else {
+                sfx(200, 'triangle', 0.2);
+                document.body.classList.add('flash-bg');
+                setTimeout(() => document.body.classList.remove('flash-bg'), 300);
+                if (game.mode === 'ranked') { game.round++; nextTask(); }
+                else showResults();
+            }
+        }
+
+        function startRivalAI() {
+            rival.interval = setInterval(() => {
+                if (rival.stunned) return;
+                if (Math.random() > 0.2) {
+                    rival.score += 10;
+                    document.getElementById('rivalScore').innerText = rival.score;
+                    document.getElementById('rivalFill').style.width = (rival.score / 2) + '%';
+                    if (Math.random() < 0.1) triggerSabotage();
+                }
+                if (rival.score >= 200 || game.round > 15) showResults();
+            }, 2500);
+        }
+
+        function stunRival() {
+            rival.stunned = true;
+            setTimeout(() => rival.stunned = false, 3000);
+        }
+
+        function triggerSabotage() {
+            const notice = document.getElementById('attackNotice');
+            notice.style.display = 'block';
+            document.getElementById('gameScreen').classList.add('glitch-shake');
+            setTimeout(() => {
+                notice.style.display = 'none';
+                document.getElementById('gameScreen').classList.remove('glitch-shake');
+            }, 2000);
+        }
+
+        function showResults() {
+            clearInterval(game.timer);
+            clearInterval(rival.interval);
+            document.getElementById('gameScreen').classList.add('hidden');
+            document.getElementById('resultScreen').classList.remove('hidden');
+            
+            let eloMsg = "";
+            if (game.mode === 'ranked') {
+                const win = game.scores[0] > rival.score;
+                const change = win ? 25 : -15;
+                user.elo += change;
+                if (user.elo < 0) user.elo = 0;
+                if (user.elo > user.peakElo) user.peakElo = user.elo;
+                eloMsg = `<h2 style="color:${win ? 'var(--success)' : 'var(--error)'}">${win ? 'VICTORY' : 'DEFEAT'}</h2>
+                          <p>${change > 0 ? '+' : ''}${change} Elo</p>`;
+            }
+
+            const getRate = (c) => game.stats[c][1] ? Math.round(game.stats[c][0]/game.stats[c][1]*100) : 0;
+            document.getElementById('resStats').innerHTML = `${eloMsg}
+                <b>SCORE: ${game.scores[0]}</b><br>
+                Math: ${getRate('math')}% | Logic: ${getRate('logic')}%<br>
+                Memory: ${getRate('memory')}% | Reflex: ${getRate('reflex')}%`;
+            
+            save(); updateUI();
+        }
+
+        function toggleProfile() { document.getElementById('profileModal').classList.toggle('hidden'); }
+        function toggleLeaderboard() { 
+            document.getElementById('leaderboardModal').classList.toggle('hidden'); 
+            if (!document.getElementById('leaderboardModal').classList.contains('hidden')) {
+                const list = [{name:"ZENITH", elo:2800, t:"🔥"}, {name:"CORE", elo:2400, t:"🔥"}, {name:user.name, elo:user.elo, t:"?"}];
+                list.sort((a,b) => b.elo - a.elo);
+                document.getElementById('leaderboardList').innerHTML = list.map((p, i) => `
+                    <div style="display:flex; justify-content:space-between; padding:10px; border-bottom:1px solid #333;">
+                        <span>${i+1}. ${p.name}</span> <span>${p.elo}</span>
+                    </div>`).join('');
+            }
+        }
+
+        function save() { localStorage.setItem('br_ultra_profile', JSON.stringify(user)); }
+    </script>
+</body>
+</html>
+
